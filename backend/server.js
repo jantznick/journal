@@ -11,6 +11,7 @@ import userRoutes from './routes/user.js';
 import entriesRoutes from './routes/entries.js';
 import insightsRoutes from './routes/insights.js';
 import { sessionCookieOptions } from './lib/sessionCookie.js';
+import { sessionSecret } from './lib/sessionSecret.js';
 import { prisma } from './lib/prisma.js';
 import { requireAuth } from './middleware/requireAuth.js';
 import { isOidcConfigured, initializeOIDC } from './lib/oidc.js';
@@ -67,7 +68,7 @@ app.use(
       tableName: 'session',
       createTableIfMissing: false,
     }),
-    secret: process.env.SESSION_SECRET || 'dev-only-change-me',
+    secret: sessionSecret(),
     resave: false,
     saveUninitialized: false,
     name: 'connect.sid',
