@@ -22,6 +22,11 @@ const app = express();
 const PORT = process.env.PORT || 3001;
 const isProduction = process.env.NODE_ENV === 'production';
 
+if (isProduction && !process.env.SESSION_SECRET) {
+  console.error('SESSION_SECRET must be set in production (see env.example). Refusing to start.');
+  process.exit(1);
+}
+
 const trustProxyVal = process.env.TRUST_PROXY
   ? process.env.TRUST_PROXY === 'true'
     ? 1
