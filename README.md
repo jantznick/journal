@@ -13,12 +13,13 @@ Self-hosted journaling app: magic-link auth (optional OIDC), themed AI prompts, 
 ## Local development
 
 ```bash
-# 1) Postgres
-docker compose up -d postgres
+# 1) Postgres (published on 127.0.0.1 only, via the dev override)
+cp env.example .env            # set POSTGRES_PASSWORD and SESSION_SECRET (openssl rand -hex 32)
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres
 
 # 2) Backend
 cp env.example backend/.env
-# edit DATABASE_URL / SESSION_SECRET / optional OPENAI_API_KEY / RESEND_* / OIDC_*
+# edit DATABASE_URL (same password as POSTGRES_PASSWORD) / SESSION_SECRET / optional OPENAI_API_KEY / RESEND_* / OIDC_*
 cd backend && npm install && npx prisma migrate deploy && npm run dev
 
 # 3) Frontend (another terminal)
@@ -31,12 +32,21 @@ Open http://localhost:5173. Without `RESEND_API_KEY`, magic codes/links are prin
 
 ```bash
 cp env.example .env
-# set SESSION_SECRET, OPENAI_API_KEY, RESEND_*, FRONTEND_URL=http://your-host
+# required: POSTGRES_PASSWORD, SESSION_SECRET (openssl rand -hex 32)
+# set OPENAI_API_KEY, RESEND_*, FRONTEND_URL=http://your-host
 # COOKIE_SECURE=false if serving plain HTTP on the LAN
 docker compose up -d --build
 ```
 
 App: http://localhost (or `HTTP_PORT`). Nginx proxies `/api` to the backend.
+
+### Security notes
+
+- **No default database password.** Compose fails with an error if `POSTGRES_PASSWORD` or `SESSION_SECRET` is missing or empty, and the backend refuses to start in production without `SESSION_SECRET`.
+- **The database is not published on the host.** Only the frontend port is. The backend talks to Postgres over the internal `journal` network. Don't add a `ports:` entry to `postgres` on a server; for local dev use `docker compose -f docker-compose.yml -f docker-compose.dev.yml`, which binds to `127.0.0.1` only.
+- **Changing the DB password on an existing install:** Postgres only reads `POSTGRES_PASSWORD` when the volume is first created. Update `.env`, run `ALTER USER postgres WITH PASSWORD '...';` in the db container (`docker exec -it journal-db psql -U postgres`), then `docker compose up -d` so the backend gets the new `DATABASE_URL`.
+- **Back up before changes:** `docker exec journal-db pg_dump -U postgres -d journal -Fc > journal.dump` (keep it somewhere private, not in the repo).
+- `.env` files are git-ignored. Never commit real secrets.
 
 ### OIDC
 
@@ -65,5 +75,6 @@ Default `OPENAI_MODEL=gpt-4o-mini` is fine for prompts and short summaries. For 
 backend/     Express API, Prisma, sessions, magic + OIDC, OpenAI
 frontend/    Vite React SPA (Tailwind v4)
 docker-compose.yml
+docker-compose.dev.yml   local-dev override: Postgres on 127.0.0.1
 env.example
 ```

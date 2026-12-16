@@ -1,0 +1,7 @@
+# Local development only: publishes Postgres on 127.0.0.1 so a backend run
+# with `npm run dev` can reach it. Never use this file on a shared server.
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres
+services:
+  postgres:
+    ports:
+      - '127.0.0.1:${POSTGRES_PORT:-5432}:5432'
