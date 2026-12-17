@@ -1,0 +1,7 @@
+# Local development only: makes Postgres reachable from this machine (127.0.0.1).
+# Compose doesn't load this file by itself. Name it explicitly:
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres
+services:
+  postgres:
+    ports:
+      - '127.0.0.1:${POSTGRES_PORT:-5432}:5432'
