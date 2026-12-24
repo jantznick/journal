@@ -25,7 +25,7 @@
     "openai": "^4.104.0",
     "openid-client": "^6.3.4",
     "pg": "^8.16.3",
-    "resend": "^4.8.0"
+    "resend": "^6.51.2"
   },
   "devDependencies": {
     "prisma": "^6.19.0"
