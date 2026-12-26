@@ -19,10 +19,10 @@ export default function Login() {
   const [loading, setLoading] = useState(false);
   const [requesting, setRequesting] = useState(false);
   const [requested, setRequested] = useState(false);
-  const [oidcEnabled, setOidcEnabled] = useState(false);
+  const [providers, setProviders] = useState({});
 
   useEffect(() => {
-    authAPI.providers().then((p) => setOidcEnabled(Boolean(p.oidc))).catch(() => {});
+    authAPI.providers().then(setProviders).catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -154,7 +154,7 @@ export default function Login() {
           </form>
         )}
 
-        {oidcEnabled && (
+        {providers.oidc && (
           <div className="mt-6 border-t border-stone-200 pt-6">
             <button
               type="button"
@@ -166,12 +166,20 @@ export default function Login() {
           </div>
         )}
 
-        <p className="mt-6 text-center text-sm text-muted">
-          New here?{' '}
-          <Link to="/register" className="font-medium text-leaf hover:underline">
-            Create an account
-          </Link>
-        </p>
+        {providers.emailSignup ? (
+          <p className="mt-6 text-center text-sm text-muted">
+            New here?{' '}
+            <Link to="/register" className="font-medium text-leaf hover:underline">
+              Create an account
+            </Link>
+          </p>
+        ) : (
+          providers.oidc && (
+            <p className="mt-6 text-center text-sm text-muted">
+              New here? Use Sign in with SSO. It makes your account the first time.
+            </p>
+          )
+        )}
       </div>
     </div>
   );

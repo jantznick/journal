@@ -16,10 +16,10 @@ export default function Register() {
   const [loading, setLoading] = useState(false);
   const [requesting, setRequesting] = useState(false);
   const [requested, setRequested] = useState(false);
-  const [oidcEnabled, setOidcEnabled] = useState(false);
+  const [providers, setProviders] = useState(null);
 
   useEffect(() => {
-    authAPI.providers().then((p) => setOidcEnabled(Boolean(p.oidc))).catch(() => {});
+    authAPI.providers().then(setProviders).catch(() => setProviders({}));
   }, []);
 
   useEffect(() => {
@@ -93,15 +93,21 @@ export default function Register() {
           Journal
         </Link>
         <h1 className="mt-3 text-xl font-semibold text-ink">Create account</h1>
-        <p className="mt-2 text-sm text-muted">
-          Magic link only — we&apos;ll email a code to finish sign-up.
-        </p>
+        {providers && (
+          <p className="mt-2 text-sm text-muted">
+            {providers.emailSignup
+              ? "Magic link only — we'll email a code to finish sign-up. Your email has to be on the list first."
+              : providers.oidc
+                ? 'Sign in with SSO. It makes your account the first time.'
+                : 'New accounts are closed. Ask the person who runs this Journal.'}
+          </p>
+        )}
 
         {error && (
           <p className="mt-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{error}</p>
         )}
 
-        {!requested ? (
+        {!providers?.emailSignup ? null : !requested ? (
           <form onSubmit={requestLink} className="mt-6 space-y-3">
             <input
               type="email"
@@ -143,7 +149,7 @@ export default function Register() {
           </form>
         )}
 
-        {oidcEnabled && (
+        {providers?.oidc && (
           <div className="mt-6 border-t border-stone-200 pt-6">
             <button
               type="button"

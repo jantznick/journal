@@ -1,4 +1,6 @@
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { authAPI } from '../api/api';
 
 const STEPS = [
   {
@@ -20,6 +22,12 @@ const STEPS = [
 ];
 
 export default function Landing() {
+  const [emailSignup, setEmailSignup] = useState(false);
+
+  useEffect(() => {
+    authAPI.providers().then((p) => setEmailSignup(Boolean(p.emailSignup))).catch(() => {});
+  }, []);
+
   return (
     <div className="mx-auto max-w-3xl px-4 py-12 sm:px-6 sm:py-16">
       <p className="font-display text-4xl font-semibold tracking-tight text-ink sm:text-6xl">
@@ -31,17 +39,19 @@ export default function Landing() {
       </p>
       <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
         <Link
-          to="/register"
-          className="inline-flex items-center justify-center rounded-lg bg-leaf px-5 py-3 text-sm font-semibold text-white hover:bg-leaf-dark"
-        >
-          Create account
-        </Link>
-        <Link
           to="/login"
-          className="inline-flex items-center justify-center rounded-lg border border-stone-400 bg-white/70 px-5 py-3 text-sm font-semibold text-ink hover:bg-white"
+          className="inline-flex items-center justify-center rounded-lg bg-leaf px-5 py-3 text-sm font-semibold text-white hover:bg-leaf-dark"
         >
           Sign in
         </Link>
+        {emailSignup && (
+          <Link
+            to="/register"
+            className="inline-flex items-center justify-center rounded-lg border border-stone-400 bg-white/70 px-5 py-3 text-sm font-semibold text-ink hover:bg-white"
+          >
+            Create account
+          </Link>
+        )}
       </div>
 
       <section className="mt-14 space-y-4">

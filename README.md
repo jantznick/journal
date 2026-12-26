@@ -21,6 +21,7 @@ docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres
 # 2) Backend
 cp backend/.env.example backend/.env
 # put the same POSTGRES_PASSWORD in DATABASE_URL, and set SESSION_SECRET
+# set SIGNUP_EMAILS to your address so you can make an account
 # optional: OPENAI_API_KEY / RESEND_* / OIDC_*
 cd backend && npm install && npx prisma migrate deploy && npm run dev
 
@@ -36,6 +37,7 @@ Open http://localhost:5173. Without `RESEND_API_KEY`, magic codes/links are prin
 cp env.example .env
 # set POSTGRES_PASSWORD and SESSION_SECRET (generate each with: openssl rand -hex 32)
 # set OPENAI_API_KEY, RESEND_*, FRONTEND_URL=http://your-host
+# set SIGNUP_EMAILS to your address, or OIDC_*, so you can make your account
 # COOKIE_SECURE=false if serving plain HTTP on the LAN
 docker compose up -d --build
 ```
@@ -64,6 +66,14 @@ Postgres only reads `POSTGRES_PASSWORD` when it creates an empty database. On an
 5. Check that it connected: `docker compose logs --tail 20 backend` should show `Journal API on port 3001`.
 
 Changing `SESSION_SECRET` is simpler: edit `.env` and run `docker compose up -d`. Everyone has to sign in again.
+
+### Who can make an account
+
+New accounts by email are closed unless you open them. Existing accounts can always sign in by email.
+
+- **With OIDC:** anyone your identity provider lets into the Journal application gets an account the first time they sign in with SSO. To allow someone, give them access there (in Authentik: add them to the group bound to the application).
+- **By email:** add the address to `SIGNUP_EMAILS` in `.env` (comma-separated, or `*` for anyone) and run `docker compose up -d`. They can then use **Create an account**.
+- **First start without OIDC:** set `SIGNUP_EMAILS` to your own address, or nobody can get in.
 
 ### OIDC
 
