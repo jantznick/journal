@@ -1,17 +1,15 @@
-# Secrets come from .env (see env.example). Compose refuses to start if a
-# required one is missing, so the database never runs with a default password.
-# The database is NOT published on the host: the backend reaches it over the
-# "journal" network. For local dev, add docker-compose.dev.yml (127.0.0.1 only).
 services:
   postgres:
     image: postgres:16-alpine
     container_name: journal-db
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env (openssl rand -hex 32)}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env (see env.example)}
       POSTGRES_DB: ${POSTGRES_DB:-journal}
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    # No ports here: only the backend needs the database, over the Compose network.
+    # For local development, use docker-compose.dev.yml.
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-postgres}']
       interval: 10s
@@ -29,8 +27,8 @@ services:
     environment:
       NODE_ENV: production
       PORT: 3001
-      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-journal}?schema=public
-      SESSION_SECRET: ${SESSION_SECRET:?Set SESSION_SECRET in .env (openssl rand -hex 32)}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env (see env.example)}@postgres:5432/${POSTGRES_DB:-journal}?schema=public
+      SESSION_SECRET: ${SESSION_SECRET:?Set SESSION_SECRET in .env (see env.example)}
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
       COOKIE_SAME_SITE: ${COOKIE_SAME_SITE:-lax}
@@ -40,6 +38,7 @@ services:
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
       OPENAI_BASE_URL: ${OPENAI_BASE_URL:-}
+      SIGNUP_EMAILS: ${SIGNUP_EMAILS:-}
       OIDC_ISSUER_URL: ${OIDC_ISSUER_URL:-}
       OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
       OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
@@ -51,7 +50,7 @@ services:
     networks:
       - journal
     restart: unless-stopped
-    command: sh -c "npx prisma migrate deploy && node server.js"
+    command: sh -c "node_modules/.bin/prisma migrate deploy && node server.js"
 
   frontend:
     build:

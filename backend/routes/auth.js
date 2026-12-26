@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { generateRawToken, generateOtp6, hashToken } from '../lib/tokens.js';
 import { sendMagicLinkEmail, sendMagicRegisterEmail } from '../lib/email.js';
 import { prisma } from '../lib/prisma.js';
+import { canSignUpByEmail, isEmailSignupEnabled } from '../lib/signup.js';
 import { sessionCookieOptions } from '../lib/sessionCookie.js';
 import {
   isOidcConfigured,
@@ -54,7 +55,7 @@ const magicLinkGenericMessage = {
 
 const magicRegisterRequestGeneric = {
   ok: true,
-  message: 'If this email can receive mail, you will receive a link shortly.',
+  message: 'If this email can be used here, you will receive a link shortly.',
 };
 
 async function issueMagicLoginTokenAndEmail(user, email) {
@@ -77,6 +78,12 @@ async function fulfillMagicRegisterAndSession(req, res, record) {
     return res.status(409).json({ error: 'An account already exists with this email. Sign in instead.' });
   }
 
+  // Checked again here: the address may have been taken off the list since the email went out.
+  if (!canSignUpByEmail(record.email)) {
+    await prisma.magicRegisterToken.delete({ where: { id: record.id } });
+    return res.status(403).json({ error: 'New accounts are not open for this email.' });
+  }
+
   const user = await prisma.$transaction(async (tx) => {
     const created = await tx.user.create({
       data: { email: record.email },
@@ -94,6 +101,7 @@ router.get('/providers', (_req, res) => {
   res.json({
     magic: true,
     oidc: isOidcConfigured(),
+    emailSignup: isEmailSignupEnabled(),
   });
 });
 
@@ -151,6 +159,11 @@ router.post('/magic-register-link', async (req, res) => {
   const existing = await prisma.user.findUnique({ where: { email } });
   if (existing) {
     await issueMagicLoginTokenAndEmail(existing, email);
+    return res.json(magicRegisterRequestGeneric);
+  }
+
+  // Same answer as for an allowed address, so this doesn't reveal who is on the list.
+  if (!canSignUpByEmail(email)) {
     return res.json(magicRegisterRequestGeneric);
   }
 

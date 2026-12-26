@@ -1,15 +1,12 @@
 import crypto from 'crypto';
 import { sessionCookieOptions } from './sessionCookie.js';
+import { sessionSecret } from './sessionSecret.js';
 
 const COOKIE_NAME = 'journal_oidc';
 const MAX_AGE_MS = 10 * 60 * 1000;
 
-function secret() {
-  return process.env.SESSION_SECRET || 'dev-only-change-me';
-}
-
 function sign(body) {
-  return crypto.createHmac('sha256', secret()).update(body).digest('base64url');
+  return crypto.createHmac('sha256', sessionSecret()).update(body).digest('base64url');
 }
 
 /** Short-lived signed cookie so PKCE/state survive Authentik redirect (session alone is flaky behind proxies). */

@@ -11,6 +11,7 @@ import userRoutes from './routes/user.js';
 import entriesRoutes from './routes/entries.js';
 import insightsRoutes from './routes/insights.js';
 import { sessionCookieOptions } from './lib/sessionCookie.js';
+import { sessionSecret } from './lib/sessionSecret.js';
 import { prisma } from './lib/prisma.js';
 import { requireAuth } from './middleware/requireAuth.js';
 import { isOidcConfigured, initializeOIDC } from './lib/oidc.js';
@@ -21,11 +22,6 @@ dotenv.config();
 const app = express();
 const PORT = process.env.PORT || 3001;
 const isProduction = process.env.NODE_ENV === 'production';
-
-if (isProduction && !process.env.SESSION_SECRET) {
-  console.error('SESSION_SECRET must be set in production (see env.example). Refusing to start.');
-  process.exit(1);
-}
 
 const trustProxyVal = process.env.TRUST_PROXY
   ? process.env.TRUST_PROXY === 'true'
@@ -72,7 +68,7 @@ app.use(
       tableName: 'session',
       createTableIfMissing: false,
     }),
-    secret: process.env.SESSION_SECRET || 'dev-only-change-me',
+    secret: sessionSecret(),
     resave: false,
     saveUninitialized: false,
     name: 'connect.sid',

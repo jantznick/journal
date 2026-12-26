@@ -1,5 +1,5 @@
-# Local development only: publishes Postgres on 127.0.0.1 so a backend run
-# with `npm run dev` can reach it. Never use this file on a shared server.
+# Local development only: makes Postgres reachable from this machine (127.0.0.1).
+# Compose doesn't load this file by itself. Name it explicitly:
 #   docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres
 services:
   postgres:

@@ -13,13 +13,16 @@ Self-hosted journaling app: magic-link auth (optional OIDC), themed AI prompts, 
 ## Local development
 
 ```bash
-# 1) Postgres (published on 127.0.0.1 only, via the dev override)
-cp env.example .env            # set POSTGRES_PASSWORD and SESSION_SECRET (openssl rand -hex 32)
+# 1) Postgres, reachable from this machine only (127.0.0.1)
+cp env.example .env
+# set POSTGRES_PASSWORD and SESSION_SECRET (generate each with: openssl rand -hex 32)
 docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres
 
 # 2) Backend
-cp env.example backend/.env
-# edit DATABASE_URL (same password as POSTGRES_PASSWORD) / SESSION_SECRET / optional OPENAI_API_KEY / RESEND_* / OIDC_*
+cp backend/.env.example backend/.env
+# put the same POSTGRES_PASSWORD in DATABASE_URL, and set SESSION_SECRET
+# set SIGNUP_EMAILS to your address so you can make an account
+# optional: OPENAI_API_KEY / RESEND_* / OIDC_*
 cd backend && npm install && npx prisma migrate deploy && npm run dev
 
 # 3) Frontend (another terminal)
@@ -32,21 +35,45 @@ Open http://localhost:5173. Without `RESEND_API_KEY`, magic codes/links are prin
 
 ```bash
 cp env.example .env
-# required: POSTGRES_PASSWORD, SESSION_SECRET (openssl rand -hex 32)
+# set POSTGRES_PASSWORD and SESSION_SECRET (generate each with: openssl rand -hex 32)
 # set OPENAI_API_KEY, RESEND_*, FRONTEND_URL=http://your-host
+# set SIGNUP_EMAILS to your address, or OIDC_*, so you can make your account
 # COOKIE_SECURE=false if serving plain HTTP on the LAN
 docker compose up -d --build
 ```
 
 App: http://localhost (or `HTTP_PORT`). Nginx proxies `/api` to the backend.
 
-### Security notes
+Compose won't start until `POSTGRES_PASSWORD` and `SESSION_SECRET` are set; there are no defaults. Use hex for the password (`openssl rand -hex 32`): it goes into the database URL, where characters such as `@ : / ? # %` and `$` break the connection.
 
-- **No default database password.** Compose fails with an error if `POSTGRES_PASSWORD` or `SESSION_SECRET` is missing or empty, and the backend refuses to start in production without `SESSION_SECRET`.
-- **The database is not published on the host.** Only the frontend port is. The backend talks to Postgres over the internal `journal` network. Don't add a `ports:` entry to `postgres` on a server; for local dev use `docker compose -f docker-compose.yml -f docker-compose.dev.yml`, which binds to `127.0.0.1` only.
-- **Changing the DB password on an existing install:** Postgres only reads `POSTGRES_PASSWORD` when the volume is first created. Update `.env`, run `ALTER USER postgres WITH PASSWORD '...';` in the db container (`docker exec -it journal-db psql -U postgres`), then `docker compose up -d` so the backend gets the new `DATABASE_URL`.
-- **Back up before changes:** `docker exec journal-db pg_dump -U postgres -d journal -Fc > journal.dump` (keep it somewhere private, not in the repo).
-- `.env` files are git-ignored. Never commit real secrets.
+The database has no published port. To open a database prompt on the server: `docker compose exec postgres psql -U postgres -d journal`.
+
+### Changing the database password
+
+Postgres only reads `POSTGRES_PASSWORD` when it creates an empty database. On an existing one, changing `.env` alone locks the backend out, so change both. If you set `POSTGRES_USER` or `POSTGRES_DB`, use those names instead of `postgres` and `journal`.
+
+1. Generate a password with `openssl rand -hex 32` and set it as `POSTGRES_PASSWORD` in `.env`. Don't recreate the containers yet.
+2. Back up the database, and check that the backup lists your tables:
+   ```bash
+   (umask 077; docker compose exec -T postgres pg_dump -U postgres -Fc journal > ~/journal.dump)
+   docker compose exec -T postgres pg_restore --list < ~/journal.dump
+   ```
+3. Open a database prompt with `docker compose exec postgres psql -U postgres -d journal` and run:
+   ```sql
+   ALTER USER postgres WITH PASSWORD 'the-new-password';
+   ```
+4. Recreate the containers so the backend uses the new password: `docker compose up -d`
+5. Check that it connected: `docker compose logs --tail 20 backend` should show `Journal API on port 3001`.
+
+Changing `SESSION_SECRET` is simpler: edit `.env` and run `docker compose up -d`. Everyone has to sign in again.
+
+### Who can make an account
+
+New accounts by email are closed unless you open them. Existing accounts can always sign in by email.
+
+- **With OIDC:** anyone your identity provider lets into the Journal application gets an account the first time they sign in with SSO. To allow someone, give them access there (in Authentik: add them to the group bound to the application).
+- **By email:** add the address to `SIGNUP_EMAILS` in `.env` (comma-separated, or `*` for anyone) and run `docker compose up -d`. They can then use **Create an account**.
+- **First start without OIDC:** set `SIGNUP_EMAILS` to your own address, or nobody can get in.
 
 ### OIDC
 
@@ -74,7 +101,8 @@ Default `OPENAI_MODEL=gpt-4o-mini` is fine for prompts and short summaries. For 
 ```
 backend/     Express API, Prisma, sessions, magic + OIDC, OpenAI
 frontend/    Vite React SPA (Tailwind v4)
+scripts/     check-compose.sh (also runs in CI)
 docker-compose.yml
-docker-compose.dev.yml   local-dev override: Postgres on 127.0.0.1
+docker-compose.dev.yml   local development database port
 env.example
 ```
