@@ -58,16 +58,20 @@ services:
       dockerfile: Dockerfile
     container_name: journal-frontend
     ports:
-      - '${HTTP_PORT:-80}:80'
+      # This computer only; the reverse proxy reaches it over caddy_net as journal-frontend:80.
+      - '127.0.0.1:${HTTP_PORT:-80}:80'
     depends_on:
       - backend
     networks:
       - journal
+      - caddy_net
     restart: unless-stopped
 
 networks:
   journal:
     driver: bridge
+  caddy_net:
+    external: true
 
 volumes:
   postgres_data:
